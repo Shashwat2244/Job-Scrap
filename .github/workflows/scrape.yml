@@ -2,7 +2,7 @@ name: Hourly Job Scraper
 
 on:
   schedule:
-    - cron: '*/15 * * * *' # Runs every 15 minutes
+    - cron: '7,22,37,52 * * * *' # Runs every 15 mins on off-peak minutes to avoid GitHub delays
   workflow_dispatch: # Allows manual trigger from the GitHub UI
 
 jobs:
