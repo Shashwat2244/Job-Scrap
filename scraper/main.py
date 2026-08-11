@@ -144,13 +144,6 @@ def scrape_linkedin():
                     link_elem = card.find('a', class_='base-card__full-link')
                     
                     if title_elem and company_elem and location_elem and time_elem and link_elem:
-                        title_text = title_elem.text.strip()
-                        
-                        # Strict Relevance Filter: Ensure the title actually contains one of our keywords
-                        title_lower = title_text.lower()
-                        if not any(k.lower() in title_lower for k in chunk):
-                            continue
-                            
                         time_posted = time_elem.text.strip()
                         if parse_time_ago(time_posted):
                             link = link_elem['href'].split('?')[0]
