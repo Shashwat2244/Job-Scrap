@@ -109,63 +109,75 @@ def batch_analyze_jobs(jobs: list) -> list:
 def scrape_linkedin():
     print("Scraping LinkedIn...")
     jobs = []
-    # LinkedIn boolean search using the top 8 keywords to avoid URL too long errors
-    search_query = " OR ".join([f'"{k}"' for k in KEYWORDS[:8]])
-    import urllib.parse
-    search_url = f"https://www.linkedin.com/jobs/search/?keywords={urllib.parse.quote(search_query)}&location=India&f_TPR=r86400"
+    
+    # Split keywords into chunks of 7 to avoid overwhelming the LinkedIn search URL length
+    chunk_size = 7
+    keyword_chunks = [KEYWORDS[i:i + chunk_size] for i in range(0, len(KEYWORDS), chunk_size)]
     
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-        page = context.new_page()
-        stealth_sync(page)
         
-        try:
-            page.goto(search_url, timeout=30000)
-            for _ in range(3):
-                page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-                page.wait_for_timeout(1000)
-                
-            html = page.content()
-            soup = BeautifulSoup(html, 'html.parser')
-            job_cards = soup.find_all('div', class_='base-card')
+        for chunk in keyword_chunks:
+            search_query = " OR ".join([f'"{k}"' for k in chunk])
+            import urllib.parse
+            search_url = f"https://www.linkedin.com/jobs/search/?keywords={urllib.parse.quote(search_query)}&location=India&f_TPR=r86400"
             
-            for card in job_cards:
-                title_elem = card.find('h3', class_='base-search-card__title')
-                company_elem = card.find('h4', class_='base-search-card__subtitle')
-                location_elem = card.find('span', class_='job-search-card__location')
-                time_elem = card.find('time')
-                link_elem = card.find('a', class_='base-card__full-link')
+            page = context.new_page()
+            stealth_sync(page)
+            
+            try:
+                page.goto(search_url, timeout=30000)
+                for _ in range(3):
+                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                    page.wait_for_timeout(1000)
+                    
+                html = page.content()
+                soup = BeautifulSoup(html, 'html.parser')
+                job_cards = soup.find_all('div', class_='base-card')
                 
-                if title_elem and company_elem and location_elem and time_elem and link_elem:
-                    time_posted = time_elem.text.strip()
-                    if parse_time_ago(time_posted):
-                        link = link_elem['href'].split('?')[0]
-                        
-                        # Fetch Description
-                        description = ""
-                        try:
-                            desc_page = context.new_page()
-                            stealth_sync(desc_page)
-                            desc_page.goto(link, timeout=10000)
-                            description = desc_page.locator("body").inner_text()
-                            desc_page.close()
-                        except Exception:
-                            pass
-                        
-                        jobs.append({
-                            'title': title_elem.text.strip(),
-                            'company': company_elem.text.strip(),
-                            'location': location_elem.text.strip(),
-                            'link': link,
-                            'source': 'linkedin',
-                            'is_entry_level': False, # Default, will be updated by batch process
-                            'description': description
-                        })
-        except Exception as e:
-            print(f"Error scraping LinkedIn: {e}")
-        finally:
-            browser.close()
+                for card in job_cards:
+                    title_elem = card.find('h3', class_='base-search-card__title')
+                    company_elem = card.find('h4', class_='base-search-card__subtitle')
+                    location_elem = card.find('span', class_='job-search-card__location')
+                    time_elem = card.find('time')
+                    link_elem = card.find('a', class_='base-card__full-link')
+                    
+                    if title_elem and company_elem and location_elem and time_elem and link_elem:
+                        time_posted = time_elem.text.strip()
+                        if parse_time_ago(time_posted):
+                            link = link_elem['href'].split('?')[0]
+                            
+                            # Avoid duplicates across chunks
+                            if any(j['link'] == link for j in jobs):
+                                continue
+                                
+                            # Fetch Description
+                            description = ""
+                            try:
+                                desc_page = context.new_page()
+                                stealth_sync(desc_page)
+                                desc_page.goto(link, timeout=10000)
+                                description = desc_page.locator("body").inner_text()
+                                desc_page.close()
+                            except Exception:
+                                pass
+                            
+                            jobs.append({
+                                'title': title_elem.text.strip(),
+                                'company': company_elem.text.strip(),
+                                'location': location_elem.text.strip(),
+                                'link': link,
+                                'source': 'linkedin',
+                                'is_entry_level': False, # Default, will be updated by batch process
+                                'description': description
+                            })
+            except Exception as e:
+                print(f"Error scraping LinkedIn chunk: {e}")
+            finally:
+                page.close()
+                
+        browser.close()
     return jobs
 
 def save_jobs_to_supabase(jobs):
