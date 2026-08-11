@@ -4,8 +4,15 @@ import json
 from datetime import datetime, timezone, timedelta
 from supabase import create_client, Client
 from dotenv import load_dotenv
-from playwright.sync_api import sync_playwright
-from playwright_stealth import stealth_sync
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+import playwright_stealth
+try:
+    from playwright_stealth import stealth_sync
+except ImportError:
+    # Fallback for some versions of the library
+    stealth_sync = getattr(playwright_stealth, 'stealth', None)
+    if stealth_sync is None:
+        from playwright_stealth.stealth import stealth_sync
 from bs4 import BeautifulSoup
 from google import genai
 
