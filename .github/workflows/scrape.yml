@@ -22,7 +22,7 @@ jobs:
         working-directory: ./scraper
         run: |
           python -m pip install --upgrade pip
-          pip install playwright beautifulsoup4 supabase python-dotenv requests
+          pip install playwright playwright-stealth beautifulsoup4 supabase python-dotenv requests google-genai
           playwright install chromium
           
       - name: Run Scraper
