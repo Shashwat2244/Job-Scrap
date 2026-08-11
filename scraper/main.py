@@ -121,7 +121,7 @@ def scrape_linkedin():
         for chunk in keyword_chunks:
             search_query = " OR ".join([f'"{k}"' for k in chunk])
             import urllib.parse
-            search_url = f"https://www.linkedin.com/jobs/search/?keywords={urllib.parse.quote(search_query)}&location=India&f_TPR=r86400"
+            search_url = f"https://www.linkedin.com/jobs/search/?keywords={urllib.parse.quote(search_query)}&location=India&f_TPR=r86400&sortBy=DD"
             
             page = context.new_page()
             stealth_sync(page)
